@@ -1,0 +1,38 @@
+package com.timebank.dto;
+
+import lombok.Data;
+import javax.validation.constraints.Email;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Size;
+
+@Data
+public class UserDTO {
+    
+    private Long id;
+    
+    @NotBlank(message = "用户名不能为空")
+    @Size(min = 3, max = 50, message = "用户名长度应在3-50个字符之间")
+    private String username;
+    
+    @NotBlank(message = "密码不能为空")
+    @Size(min = 6, message = "密码长度至少6个字符")
+    private String password;
+    
+    @NotBlank(message = "邮箱不能为空")
+    @Email(message = "邮箱格式不正确")
+    private String email;
+    
+    private String phone;
+    
+    private String nickname;
+    
+    private String avatarUrl;
+    
+    private Double timeBalance;
+    
+    private Integer creditScore;
+    
+    private Integer totalServices;
+    
+    private Integer totalOrders;
+}
