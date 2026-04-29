@@ -1,20 +1,37 @@
 <template>
-  <div class="donation-chart-container">
-    <div class="chart-wrapper" ref="chartRef">
-      <div v-if="loading" class="chart-loading">
+  <div 
+    class="donation-chart-container"
+    role="img"
+    :aria-label="chartAriaLabel"
+  >
+    <div 
+      class="chart-wrapper" 
+      ref="chartRef"
+      role="img"
+      :aria-label="`环形图显示捐赠分布，总金额 ${totalAmount} 时间币，共 ${totalCount} 个分类`"
+    >
+      <div v-if="loading" class="chart-loading" role="status" aria-live="polite">
         <el-icon class="loading-icon"><Loading /></el-icon>
         <span>加载中...</span>
       </div>
-      <div v-else-if="!hasData" class="chart-empty">
+      <div v-else-if="!hasData" class="chart-empty" role="status" aria-live="polite">
         <el-icon class="empty-icon"><DocumentRemove /></el-icon>
         <span>暂无捐赠数据</span>
       </div>
       <div v-else class="chart-content">
         <VChart :option="chartOption" :autoresize="true" class="echarts" />
+        <div class="visually-hidden" aria-live="polite">
+          {{ chartTextDescription }}
+        </div>
       </div>
     </div>
     
-    <div class="chart-legend" v-if="hasData && showLegend">
+    <div 
+      class="chart-legend" 
+      v-if="hasData && showLegend"
+      role="list"
+      aria-label="捐赠分布图例列表"
+    >
       <div
         v-for="(item, index) in chartData"
         :key="index"
@@ -22,8 +39,15 @@
         :class="{ 'is-active': activeIndex === index }"
         @mouseenter="activeIndex = index"
         @mouseleave="activeIndex = -1"
+        role="listitem"
+        :aria-label="`${item.name}，${item.value} 时间币，占比 ${item.percent}%`"
+        tabindex="0"
       >
-        <div class="legend-color" :style="{ background: item.color }"></div>
+        <div 
+          class="legend-color" 
+          :style="{ background: item.color }"
+          role="presentation"
+        ></div>
         <div class="legend-info">
           <span class="legend-name">{{ item.name }}</span>
           <span class="legend-value">
@@ -32,19 +56,26 @@
             <span class="percent">({{ item.percent }}%)</span>
           </span>
         </div>
-        <div class="legend-bar">
+        <div 
+          class="legend-bar"
+          role="progressbar"
+          :aria-valuenow="item.percent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-label="`${item.name} 占比 ${item.percent}%`"
+        >
           <div class="legend-bar-inner" :style="{ width: `${item.percent}%`, background: item.color }"></div>
         </div>
       </div>
     </div>
     
     <div class="chart-summary" v-if="showSummary && hasData">
-      <div class="summary-item">
+      <div class="summary-item" role="status" aria-live="polite">
         <span class="summary-value">{{ totalAmount }}</span>
         <span class="summary-label">总捐赠金额</span>
       </div>
       <div class="summary-divider"></div>
-      <div class="summary-item">
+      <div class="summary-item" role="status" aria-live="polite">
         <span class="summary-value">{{ totalCount }}</span>
         <span class="summary-label">总捐赠次数</span>
       </div>
@@ -136,6 +167,19 @@ const totalCount = computed(() => {
 
 const hasData = computed(() => {
   return chartData.value.length > 0
+})
+
+const chartAriaLabel = computed(() => {
+  if (!hasData.value) return `${props.title}，暂无数据`
+  return `${props.title}，总金额 ${totalAmount.value} 时间币，共 ${totalCount.value} 个分类。${chartTextDescription.value}`
+})
+
+const chartTextDescription = computed(() => {
+  if (!hasData.value) return ''
+  return chartData.value
+    .slice(0, 5)
+    .map(item => `${item.name} ${item.value} 时间币，占比 ${item.percent}%`)
+    .join('；')
 })
 
 const chartOption = computed(() => {
@@ -302,6 +346,8 @@ onUnmounted(() => {
 <style scoped>
 .donation-chart-container {
   width: 100%;
+  container-type: inline-size;
+  container-name: donation-chart;
 }
 
 .chart-wrapper {
@@ -310,6 +356,18 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .chart-loading,
@@ -370,7 +428,15 @@ onUnmounted(() => {
   border: 2px solid transparent;
 }
 
-.legend-item:hover,
+@media (hover: hover) {
+  .legend-item:hover,
+  .legend-item.is-active {
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-color: #ebeef5;
+  }
+}
+
 .legend-item.is-active {
   background: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
@@ -471,6 +537,26 @@ onUnmounted(() => {
   width: 1px;
   height: 40px;
   background: #ebeef5;
+}
+
+@container donation-chart (max-width: 600px) {
+  .chart-content {
+    height: 250px;
+  }
+  
+  .chart-legend {
+    grid-template-columns: 1fr;
+  }
+  
+  .chart-summary {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .summary-divider {
+    width: 60px;
+    height: 1px;
+  }
 }
 
 @media (max-width: 768px) {

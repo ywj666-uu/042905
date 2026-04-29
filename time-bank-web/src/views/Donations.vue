@@ -84,9 +84,10 @@
             <div class="carousel-content" :class="{ 'mobile-layout': mobile }">
               <div class="carousel-image-wrapper">
                 <div class="carousel-image">
-                  <img 
-                    :src="beneficiary.imageUrl || getPlaceholderImage('charity')" 
+                  <LazyImage
+                    :src="beneficiary.imageUrl || getPlaceholderImage('charity')"
                     :alt="beneficiary.name"
+                    :aria-label="`${beneficiary.name} 受助对象图片`"
                     class="responsive-image"
                   />
                 </div>
@@ -164,9 +165,10 @@
           @click="viewBeneficiary(beneficiary)"
         >
           <div class="card-image">
-            <img 
-              :src="beneficiary.imageUrl || getPlaceholderImage('volunteer')" 
+            <LazyImage
+              :src="beneficiary.imageUrl || getPlaceholderImage('volunteer')"
               :alt="beneficiary.name"
+              :aria-label="`${beneficiary.name} 受助对象图片，已收到 ${beneficiary.totalReceived || 0} 时间币`"
               class="card-image-img"
             />
             <div class="card-overlay">
@@ -209,9 +211,20 @@
               <span>{{ beneficiary.needsDescription }}</span>
             </div>
             
-            <div class="card-progress">
+            <div 
+              class="card-progress"
+              role="img"
+              :aria-label="`捐赠进度：已收到 ${beneficiary.totalReceived || 0} 时间币，目标 ${beneficiary.targetAmount || 100} 时间币，完成 ${getProgressPercent(beneficiary.totalReceived, beneficiary.targetAmount)}%`"
+            >
               <div class="progress-bar-wrapper">
-                <div class="progress-bar" :style="{ width: getProgressPercent(beneficiary.totalReceived, beneficiary.targetAmount) + '%' }"></div>
+                <div 
+                  class="progress-bar" 
+                  :style="{ width: getProgressPercent(beneficiary.totalReceived, beneficiary.targetAmount) + '%' }"
+                  role="progressbar"
+                  :aria-valuenow="getProgressPercent(beneficiary.totalReceived, beneficiary.targetAmount)"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                ></div>
               </div>
               <div class="progress-stats">
                 <span class="received">{{ beneficiary.totalReceived || 0 }} 已收到</span>
@@ -447,6 +460,17 @@ import {
 import DonationSuccess from '@/components/DonationSuccess.vue'
 import DonationChart from '@/components/DonationChart.vue'
 import DonationRanking from '@/components/DonationRanking.vue'
+import LazyImage from '@/components/LazyImage.vue'
+
+import { useBreakpoints } from '@vueuse/core'
+
+const breakpoints = useBreakpoints({
+  mobile: 0,
+  tablet: 768,
+  desktop: 1200
+})
+
+const isMobile = breakpoints.smaller('tablet')
 
 const router = useRouter()
 const route = useRoute()
@@ -748,6 +772,8 @@ defineExpose({
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
+  container-type: inline-size;
+  container-name: donations-page;
 }
 
 .page-header {
@@ -760,6 +786,8 @@ defineExpose({
   align-items: center;
   position: relative;
   overflow: hidden;
+  container-type: inline-size;
+  container-name: page-header;
 }
 
 .page-header::before {
@@ -809,9 +837,11 @@ defineExpose({
   transition: all 0.3s ease;
 }
 
-.header-actions .el-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+@media (hover: hover) {
+  .header-actions .el-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+  }
 }
 
 .btn-text {
@@ -847,11 +877,13 @@ defineExpose({
 .stat-card:nth-child(2)::after { background: linear-gradient(90deg, #67c23a, #10b981); }
 .stat-card:nth-child(3)::after { background: linear-gradient(90deg, #f56c6c, #ec4899); }
 
-.stat-card:hover::after { opacity: 1; }
+@media (hover: hover) {
+  .stat-card:hover::after { opacity: 1; }
 
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  .stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
 }
 
 .stat-icon {
@@ -1088,11 +1120,15 @@ defineExpose({
   overflow: hidden;
   transition: all 0.3s ease;
   cursor: pointer;
+  container-type: inline-size;
+  container-name: beneficiary-card;
 }
 
-.beneficiary-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.15);
+@media (hover: hover) {
+  .beneficiary-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.15);
+  }
 }
 
 .card-image {
@@ -1108,8 +1144,10 @@ defineExpose({
   transition: transform 0.5s ease;
 }
 
-.beneficiary-card:hover .card-image-img {
-  transform: scale(1.1);
+@media (hover: hover) {
+  .beneficiary-card:hover .card-image-img {
+    transform: scale(1.1);
+  }
 }
 
 .card-overlay {
@@ -1124,8 +1162,10 @@ defineExpose({
   transition: opacity 0.3s ease;
 }
 
-.beneficiary-card:hover .card-overlay {
-  opacity: 1;
+@media (hover: hover) {
+  .beneficiary-card:hover .card-overlay {
+    opacity: 1;
+  }
 }
 
 .card-overlay .el-button {
@@ -1274,9 +1314,11 @@ defineExpose({
   transition: all 0.3s ease;
 }
 
-.stream-item:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+@media (hover: hover) {
+  .stream-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  }
 }
 
 .stream-item.animate-in {
@@ -1484,11 +1526,7 @@ defineExpose({
   color: #606266;
 }
 
-@media (max-width: 768px) {
-  .donations-page {
-    padding: 12px;
-  }
-  
+@container donations-page (max-width: 768px) {
   .page-header {
     flex-direction: column;
     gap: 20px;
@@ -1514,27 +1552,6 @@ defineExpose({
     display: none;
   }
   
-  .featured-carousel {
-    height: auto !important;
-  }
-  
-  .carousel-image {
-    height: 180px;
-  }
-  
-  .carousel-info h2 {
-    font-size: 24px;
-  }
-  
-  .carousel-actions {
-    flex-direction: column;
-  }
-  
-  .carousel-actions .el-button {
-    width: 100%;
-    justify-content: center;
-  }
-  
   .beneficiary-grid {
     grid-template-columns: 1fr;
   }
@@ -1556,6 +1573,55 @@ defineExpose({
   
   .donation-stream {
     grid-template-columns: 1fr;
+  }
+}
+
+@container page-header (max-width: 500px) {
+  .header-content h1 {
+    font-size: 20px;
+  }
+}
+
+@container beneficiary-card (max-width: 320px) {
+  .card-image {
+    height: 150px;
+  }
+  
+  .card-header-row h4 {
+    font-size: 16px;
+  }
+  
+  .card-header-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .donations-page {
+    padding: 12px;
+  }
+  
+  .featured-carousel {
+    height: auto !important;
+  }
+  
+  .carousel-image {
+    height: 180px;
+  }
+  
+  .carousel-info h2 {
+    font-size: 24px;
+  }
+  
+  .carousel-actions {
+    flex-direction: column;
+  }
+  
+  .carousel-actions .el-button {
+    width: 100%;
+    justify-content: center;
   }
   
   .dialog-content {
@@ -1579,12 +1645,6 @@ defineExpose({
   
   .stat-value {
     font-size: 22px;
-  }
-  
-  .card-header-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
   }
 }
 </style>
