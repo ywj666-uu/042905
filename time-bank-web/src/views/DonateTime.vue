@@ -1,5 +1,12 @@
 <template>
   <div class="donate-time-page">
+    <DonationSuccess
+      v-model:visible="showSuccessModal"
+      :donation-info="successDonationInfo"
+      :ranking-info="rankingInfo"
+      @close="handleSuccessClose"
+    />
+    
     <div class="page-header">
       <h1>捐赠时间币</h1>
       <p>将您过剩的时间币捐赠给需要帮助的人</p>
@@ -194,6 +201,8 @@ import {
   UserFilled, Reading
 } from '@element-plus/icons-vue'
 
+import DonationSuccess from '@/components/DonationSuccess.vue'
+
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
@@ -202,6 +211,15 @@ const loading = ref(false)
 
 const beneficiaries = ref([])
 const selectedBeneficiary = ref(null)
+
+const showSuccessModal = ref(false)
+const successDonationInfo = ref({
+  amount: 0,
+  beneficiary: '',
+  message: '',
+  totalDonated: 0
+})
+const rankingInfo = ref(null)
 
 const quickAmounts = [1, 5, 10, 20, 50]
 
@@ -315,7 +333,12 @@ async function handleSubmit() {
             userStore.userInfo.timeBalance -= form.timeAmount
           }
           
-          router.push('/donations')
+          showSuccessDonation(
+            form.timeAmount,
+            beneficiaryName,
+            form.donorMessage,
+            (userStore.userInfo?.timeBalance || 0) + form.timeAmount
+          )
         }
       } catch (error) {
         if (error !== 'cancel') {
@@ -338,6 +361,29 @@ async function fetchBeneficiaries() {
   } catch (error) {
     console.error('获取受助对象失败:', error)
   }
+}
+
+function showSuccessDonation(amount, beneficiary, message = '', totalDonated = 0) {
+  successDonationInfo.value = {
+    amount,
+    beneficiary,
+    message,
+    totalDonated
+  }
+  
+  rankingInfo.value = {
+    currentRank: 3,
+    userName: userStore.userInfo?.nickname || userStore.userInfo?.username || '我',
+    totalAmount: totalDonated || amount,
+    rankUp: 2
+  }
+  
+  showSuccessModal.value = true
+}
+
+function handleSuccessClose() {
+  showSuccessModal.value = false
+  router.push('/donations')
 }
 
 onMounted(() => {
