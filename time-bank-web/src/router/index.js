@@ -67,6 +67,78 @@ const routes = [
     name: 'Rankings',
     component: () => import('@/views/Rankings.vue'),
     meta: { requiresAuth: false, title: '排行榜' }
+  },
+  {
+    path: '/future-tasks',
+    name: 'FutureTasks',
+    component: () => import('@/views/FutureTasks.vue'),
+    meta: { requiresAuth: false, title: '时间期货' }
+  },
+  {
+    path: '/future-tasks/:id',
+    name: 'FutureTaskDetail',
+    component: () => import('@/views/FutureTaskDetail.vue'),
+    meta: { requiresAuth: false, title: '时间期货详情' }
+  },
+  {
+    path: '/publish-future',
+    name: 'PublishFuture',
+    component: () => import('@/views/PublishFuture.vue'),
+    meta: { requiresAuth: true, title: '发布时间期货' }
+  },
+  {
+    path: '/fusion-tasks',
+    name: 'SkillFusionTasks',
+    component: () => import('@/views/SkillFusionTasks.vue'),
+    meta: { requiresAuth: false, title: '技能融合' }
+  },
+  {
+    path: '/fusion-tasks/:id',
+    name: 'SkillFusionDetail',
+    component: () => import('@/views/SkillFusionDetail.vue'),
+    meta: { requiresAuth: false, title: '技能融合详情' }
+  },
+  {
+    path: '/publish-fusion',
+    name: 'PublishFusion',
+    component: () => import('@/views/PublishFusion.vue'),
+    meta: { requiresAuth: true, title: '发布技能融合任务' }
+  },
+  {
+    path: '/dynamic-rates',
+    name: 'DynamicRates',
+    component: () => import('@/views/DynamicRates.vue'),
+    meta: { requiresAuth: false, title: '动态时间价值' }
+  },
+  {
+    path: '/ocr-records',
+    name: 'OcrRecords',
+    component: () => import('@/views/OcrRecords.vue'),
+    meta: { requiresAuth: true, title: 'OCR凭证管理' }
+  },
+  {
+    path: '/donations',
+    name: 'Donations',
+    component: () => import('@/views/Donations.vue'),
+    meta: { requiresAuth: false, title: '爱心接力' }
+  },
+  {
+    path: '/donations/:id',
+    name: 'DonationDetail',
+    component: () => import('@/views/DonationDetail.vue'),
+    meta: { requiresAuth: false, title: '捐赠详情' }
+  },
+  {
+    path: '/donate-time',
+    name: 'DonateTime',
+    component: () => import('@/views/DonateTime.vue'),
+    meta: { requiresAuth: true, title: '捐赠时间币' }
+  },
+  {
+    path: '/donate-item',
+    name: 'DonateItem',
+    component: () => import('@/views/DonateItem.vue'),
+    meta: { requiresAuth: true, title: '捐赠物品' }
   }
 ]
 

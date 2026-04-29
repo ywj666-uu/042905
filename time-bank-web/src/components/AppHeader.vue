@@ -22,6 +22,22 @@
           <el-icon><Service /></el-icon>
           <span>服务广场</span>
         </el-menu-item>
+        <el-menu-item index="/future-tasks">
+          <el-icon><Timer /></el-icon>
+          <span>时间期货</span>
+        </el-menu-item>
+        <el-menu-item index="/fusion-tasks">
+          <el-icon><Share /></el-icon>
+          <span>技能融合</span>
+        </el-menu-item>
+        <el-menu-item index="/dynamic-rates">
+          <el-icon><TrendCharts /></el-icon>
+          <span>动态汇率</span>
+        </el-menu-item>
+        <el-menu-item index="/donations">
+          <el-icon><Heart /></el-icon>
+          <span>爱心接力</span>
+        </el-menu-item>
         <el-menu-item index="/rankings">
           <el-icon><Trophy /></el-icon>
           <span>排行榜</span>
