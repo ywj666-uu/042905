@@ -49,6 +49,45 @@ user-profile:
   cache-ttl: 3600
   recommendation-count: 5
 
+recommendation:
+  weights:
+    default-recommendation-count: 10
+    base-score-threshold: 0.3
+    random-factor-min: 0.5
+    random-factor-max: 1.0
+    random-weight: 0.2
+    
+    service:
+      preferred-category-weight: 0.3
+      popularity-weight: 0.1
+      popularity-threshold: 10
+      price-range-weight: 0.2
+      location-weight: 0.2
+      score-threshold: 0.3
+    
+    beneficiary:
+      featured-weight: 0.2
+      priority-weight: 0.1
+      donation-history-weight: 0.2
+      interests-weight: 0.1
+      score-threshold: 0.4
+    
+    skill-fusion:
+      skills-weight: 0.3
+      recruiting-weight: 0.2
+      reward-weight: 0.2
+      reward-threshold: 10.0
+      location-weight: 0.1
+      score-threshold: 0.5
+    
+    future-task:
+      interest-category-weight: 0.3
+      reward-weight: 0.2
+      reward-threshold: 5.0
+      urgency-weight: 0.1
+      urgency-days: 30
+      score-threshold: 0.4
+
 ar-treasure-hunt:
   treasure-radius: 50
   max-treasures-per-user: 10
