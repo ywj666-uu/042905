@@ -28,12 +28,44 @@ spring:
         max-wait: -1
         max-idle: 8
         min-idle: 0
+  
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:demo-key}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      chat:
+        options:
+          model: gpt-3.5-turbo
+          temperature: 0.7
+      embedding:
+        options:
+          model: text-embedding-ada-002
 
 jwt:
-  secret: timeBankSecretKeyForJwtTokenGeneration
+  secret: timeBankSecretKeyForJwtTokenGenerationWithMoreSecurity2024
   expiration: 86400000
+
+user-profile:
+  cache-ttl: 3600
+  recommendation-count: 5
+
+ar-treasure-hunt:
+  treasure-radius: 50
+  max-treasures-per-user: 10
+  time-reward-base: 5
+
+blockchain:
+  simulate: true
+  chain-id: time-bank-chain
+  block-interval: 5000
+  consensus: proof-of-participation
+
+digital-cny:
+  simulate: true
+  settlement-delay: 1000
 
 logging:
   level:
     com.timebank: DEBUG
     org.hibernate.SQL: DEBUG
+    org.springframework.ai: DEBUG

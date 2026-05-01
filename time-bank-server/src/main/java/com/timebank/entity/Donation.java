@@ -1,7 +1,7 @@
 package com.timebank.entity;
 
 import lombok.Data;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Data
@@ -44,6 +44,15 @@ public class Donation {
     @Column(name = "beneficiary_id")
     private Long beneficiaryId;
     
+    @Column(name = "from_city")
+    private String fromCity;
+    
+    @Column(name = "to_city")
+    private String toCity;
+    
+    @Column(name = "cross_city_transfer_id")
+    private String crossCityTransferId;
+    
     @Column(name = "status", nullable = false)
     private String status = "pending";
     
@@ -59,6 +68,12 @@ public class Donation {
     
     @Column(name = "pickup_location")
     private String pickupLocation;
+    
+    @Column(name = "pickup_latitude")
+    private Double pickupLatitude;
+    
+    @Column(name = "pickup_longitude")
+    private Double pickupLongitude;
     
     @Column(name = "pickup_time")
     private LocalDateTime pickupTime;
@@ -77,6 +92,12 @@ public class Donation {
     
     @Column(name = "is_anonymous", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private Boolean anonymous = false;
+    
+    @Column(name = "ar_treasure_hunt_id")
+    private Long arTreasureHuntId;
+    
+    @Column(name = "ar_reward_amount")
+    private Double arRewardAmount;
     
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -113,6 +134,10 @@ public class Donation {
     
     public boolean isCompleted() {
         return "completed".equals(status);
+    }
+    
+    public boolean isCrossCity() {
+        return fromCity != null && toCity != null && !fromCity.equals(toCity);
     }
     
     public String getDisplayName() {

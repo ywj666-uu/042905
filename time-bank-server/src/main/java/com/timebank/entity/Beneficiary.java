@@ -1,7 +1,7 @@
 package com.timebank.entity;
 
 import lombok.Data;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Data
@@ -34,11 +34,17 @@ public class Beneficiary {
     @Column(name = "address")
     private String address;
     
+    @Column(name = "city")
+    private String city;
+    
     @Column(name = "needs_description", columnDefinition = "TEXT")
     private String needsDescription;
     
     @Column(name = "total_received", columnDefinition = "DECIMAL(10,2) DEFAULT 0")
     private Double totalReceived = 0.0;
+    
+    @Column(name = "target_amount", columnDefinition = "DECIMAL(10,2)")
+    private Double targetAmount;
     
     @Column(name = "donation_count", columnDefinition = "INT DEFAULT 0")
     private Integer donationCount = 0;
@@ -51,6 +57,12 @@ public class Beneficiary {
     
     @Column(name = "priority", nullable = false, columnDefinition = "INT DEFAULT 0")
     private Integer priority = 0;
+    
+    @Column(name = "latitude")
+    private Double latitude;
+    
+    @Column(name = "longitude")
+    private Double longitude;
     
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

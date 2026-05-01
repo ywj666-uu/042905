@@ -139,6 +139,18 @@ const routes = [
     name: 'DonateItem',
     component: () => import('@/views/DonateItem.vue'),
     meta: { requiresAuth: true, title: '捐赠物品' }
+  },
+  {
+    path: '/ar-treasure',
+    name: 'ARTreasure',
+    component: () => import('@/views/ARTreasure.vue'),
+    meta: { requiresAuth: false, title: 'AR实景寻宝' }
+  },
+  {
+    path: '/cross-city',
+    name: 'CrossCityTransfer',
+    component: () => import('@/views/CrossCityTransfer.vue'),
+    meta: { requiresAuth: false, title: '跨城时间通兑' }
   }
 ]
 

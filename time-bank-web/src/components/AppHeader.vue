@@ -38,6 +38,14 @@
           <el-icon><Heart /></el-icon>
           <span>爱心接力</span>
         </el-menu-item>
+        <el-menu-item index="/ar-treasure">
+          <el-icon><VideoCamera /></el-icon>
+          <span>AR寻宝</span>
+        </el-menu-item>
+        <el-menu-item index="/cross-city">
+          <el-icon><Connection /></el-icon>
+          <span>跨城通兑</span>
+        </el-menu-item>
         <el-menu-item index="/rankings">
           <el-icon><Trophy /></el-icon>
           <span>排行榜</span>

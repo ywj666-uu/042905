@@ -1,7 +1,7 @@
 package com.timebank.entity;
 
 import lombok.Data;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Data
@@ -40,6 +40,9 @@ public class User {
     
     @Column(name = "total_orders", columnDefinition = "INT DEFAULT 0")
     private Integer totalOrders = 0;
+    
+    @Column(name = "city")
+    private String city;
     
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

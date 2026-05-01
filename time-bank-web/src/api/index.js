@@ -178,4 +178,88 @@ export const donationApi = {
   search: (keyword) => request.get('/donations/search', { params: { keyword } })
 }
 
+export const userProfileApi = {
+  getMyProfile: () => request.get('/user-profile/me'),
+  getUserProfile: (userId) => request.get(`/user-profile/user/${userId}`),
+  updateMyProfile: (data) => request.post('/user-profile/me', data),
+  updateVector: () => request.post('/user-profile/me/update-vector'),
+  getTopDonators: (limit) => request.get('/user-profile/top/donators', { params: { limit } }),
+  getTopServiceProviders: (limit) => request.get('/user-profile/top/service-providers', { params: { limit } }),
+  getMyStats: () => request.get('/user-profile/me/stats'),
+  getPersonaStats: () => request.get('/user-profile/persona/stats')
+}
+
+export const recommendationApi = {
+  getMyRecommendations: (type, limit) => request.get('/recommendations/me', { params: { type, limit } }),
+  getServiceRecommendations: (limit) => request.get('/recommendations/me/services', { params: { limit } }),
+  getBeneficiaryRecommendations: (limit) => request.get('/recommendations/me/beneficiaries', { params: { limit } }),
+  getSkillFusionRecommendations: (limit) => request.get('/recommendations/me/skill-fusion', { params: { limit } }),
+  getFutureTaskRecommendations: (limit) => request.get('/recommendations/me/future-tasks', { params: { limit } }),
+  generateRecommendations: (limit) => request.post('/recommendations/me/generate', null, { params: { limit } }),
+  markAsDisplayed: (id) => request.post(`/recommendations/${id}/displayed`),
+  markAsClicked: (id) => request.post(`/recommendations/${id}/clicked`),
+  markAsInteracted: (id) => request.post(`/recommendations/${id}/interacted`),
+  getMyStats: () => request.get('/recommendations/me/stats'),
+  getTypes: () => request.get('/recommendations/types')
+}
+
+export const arTreasureApi = {
+  getActiveHunts: (city, latitude, longitude, radiusKm) => request.get('/ar-treasure/public/active', { params: { city, latitude, longitude, radiusKm } }),
+  getHuntById: (huntId) => request.get(`/ar-treasure/public/${huntId}`),
+  getHuntTreasures: (huntId) => request.get(`/ar-treasure/public/${huntId}/treasures`),
+  getNearbyTreasures: (huntId, latitude, longitude, radiusMeters) => request.get(`/ar-treasure/public/${huntId}/treasures/nearby`, { params: { latitude, longitude, radiusMeters } }),
+  createDonationHunt: (data) => request.post('/ar-treasure/create', data),
+  activateHunt: (huntId) => request.post(`/ar-treasure/${huntId}/activate`),
+  pauseHunt: (huntId) => request.post(`/ar-treasure/${huntId}/pause`),
+  completeHunt: (huntId) => request.post(`/ar-treasure/${huntId}/complete`),
+  discoverTreasure: (treasureId, data) => request.post(`/ar-treasure/treasure/${treasureId}/discover`, data),
+  revealNextTreasure: (huntId, currentOrder) => request.post(`/ar-treasure/${huntId}/treasure/next`, null, { params: { currentOrder } }),
+  getMyCreatedHunts: () => request.get('/ar-treasure/me/created'),
+  getMyFoundTreasures: () => request.get('/ar-treasure/me/found-treasures'),
+  getSystemInfo: () => request.get('/ar-treasure/public/status/info')
+}
+
+export const crossCityApi = {
+  initiateTransfer: (data) => request.post('/cross-city/transfer', data),
+  getTransferByTransferId: (transferId) => request.get(`/cross-city/transfer/${transferId}`),
+  getTransferById: (id) => request.get(`/cross-city/transfer/id/${id}`),
+  getMyTransfers: (status) => request.get('/cross-city/me/transfers', { params: { status } }),
+  getCityTransfers: (city) => request.get(`/cross-city/public/city/${city}/transfers`),
+  getCityStats: (city) => request.get(`/cross-city/public/city/${city}/stats`),
+  getExchangeRates: () => request.get('/cross-city/public/exchange-rates'),
+  getExchangeRate: (fromCity, toCity) => request.get(`/cross-city/public/exchange-rate/${fromCity}/${toCity}`),
+  cancelTransfer: (transferId) => request.post(`/cross-city/transfer/${transferId}/cancel`),
+  getSupportedCities: () => request.get('/cross-city/public/cities'),
+  getTransferTypes: () => request.get('/cross-city/public/transfer-types')
+}
+
+export const blockchainApi = {
+  getInfo: () => request.get('/blockchain/public/info'),
+  getLatestBlock: () => request.get('/blockchain/public/blocks/latest'),
+  getBlockHeight: () => request.get('/blockchain/public/blocks/height'),
+  getBlockByNumber: (blockNumber) => request.get(`/blockchain/public/blocks/${blockNumber}`),
+  getBlockByHash: (blockHash) => request.get(`/blockchain/public/blocks/hash/${blockHash}`),
+  getBlocksByCity: (city) => request.get(`/blockchain/public/blocks/city/${city}`),
+  getRecentBlocks: (count) => request.get(`/blockchain/public/blocks/recent/${count}`),
+  createGenesisBlock: () => request.post('/blockchain/genesis'),
+  manualMine: () => request.post('/blockchain/mine'),
+  submitManualBlock: (data) => request.post('/blockchain/submit', data),
+  getDetailedStats: () => request.get('/blockchain/public/stats'),
+  getProtocolInfo: () => request.get('/blockchain/public/protocol/info')
+}
+
+export const digitalCNYApi = {
+  getSystemStatus: () => request.get('/digital-cny/public/status'),
+  getTransactionByTransactionId: (transactionId) => request.get(`/digital-cny/public/transaction/${transactionId}`),
+  getTransactionByTransferId: (transferId) => request.get(`/digital-cny/public/transfer/${transferId}`),
+  getMyWallet: () => request.get('/digital-cny/me/wallet'),
+  getMyTransactions: (status) => request.get('/digital-cny/me/transactions', { params: { status } }),
+  createWallet: () => request.post('/digital-cny/me/wallet/create'),
+  simulateTransfer: (data) => request.post('/digital-cny/simulate/transfer', data),
+  getCityStats: (city) => request.get(`/digital-cny/public/city/${city}/stats`),
+  getTransactionTypes: () => request.get('/digital-cny/public/transaction-types'),
+  getStatuses: () => request.get('/digital-cny/public/statuses'),
+  getSmartContractInfo: () => request.get('/digital-cny/public/smart-contract/info')
+}
+
 export default request
