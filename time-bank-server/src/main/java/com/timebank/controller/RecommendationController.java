@@ -90,22 +90,25 @@ public class RecommendationController {
     @PostMapping("/{id}/displayed")
     public ResponseEntity<ApiResponse<Recommendation>> markAsDisplayed(
             @PathVariable Long id) {
-        Recommendation recommendation = recommendationService.markAsDisplayed(id);
-        return ResponseEntity.ok(ApiResponse.success("标记为已显示", recommendation));
+        return recommendationService.markAsDisplayed(id)
+                .map(rec -> ResponseEntity.ok(ApiResponse.success("标记为已显示", rec)))
+                .orElse(ResponseEntity.ok(ApiResponse.error("推荐记录不存在")));
     }
     
     @PostMapping("/{id}/clicked")
     public ResponseEntity<ApiResponse<Recommendation>> markAsClicked(
             @PathVariable Long id) {
-        Recommendation recommendation = recommendationService.markAsClicked(id);
-        return ResponseEntity.ok(ApiResponse.success("标记为已点击", recommendation));
+        return recommendationService.markAsClicked(id)
+                .map(rec -> ResponseEntity.ok(ApiResponse.success("标记为已点击", rec)))
+                .orElse(ResponseEntity.ok(ApiResponse.error("推荐记录不存在")));
     }
     
     @PostMapping("/{id}/interacted")
     public ResponseEntity<ApiResponse<Recommendation>> markAsInteracted(
             @PathVariable Long id) {
-        Recommendation recommendation = recommendationService.markAsInteracted(id);
-        return ResponseEntity.ok(ApiResponse.success("标记为已交互", recommendation));
+        return recommendationService.markAsInteracted(id)
+                .map(rec -> ResponseEntity.ok(ApiResponse.success("标记为已交互", rec)))
+                .orElse(ResponseEntity.ok(ApiResponse.error("推荐记录不存在")));
     }
     
     @GetMapping("/me/stats")

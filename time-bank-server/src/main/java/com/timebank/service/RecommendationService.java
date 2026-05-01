@@ -1,24 +1,20 @@
 package com.timebank.service;
 
+import com.timebank.common.BusinessConstants;
 import com.timebank.entity.Recommendation;
 import com.timebank.entity.User;
 import com.timebank.entity.UserProfile;
 import com.timebank.repository.RecommendationRepository;
 import com.timebank.repository.UserRepository;
 import com.timebank.service.recommendation.RecommendationGenerator;
-import com.timebank.service.recommendation.ServiceRecommendationStrategy;
-import com.timebank.service.recommendation.BeneficiaryRecommendationStrategy;
-import com.timebank.service.recommendation.SkillFusionRecommendationStrategy;
-import com.timebank.service.recommendation.FutureTaskRecommendationStrategy;
 import com.timebank.service.recommendation.RecommendationWeightsConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -29,10 +25,6 @@ public class RecommendationService {
     private final UserProfileService userProfileService;
     private final UserRepository userRepository;
     private final RecommendationGenerator recommendationGenerator;
-    private final ServiceRecommendationStrategy serviceStrategy;
-    private final BeneficiaryRecommendationStrategy beneficiaryStrategy;
-    private final SkillFusionRecommendationStrategy skillFusionStrategy;
-    private final FutureTaskRecommendationStrategy futureTaskStrategy;
     private final RecommendationWeightsConfig weightsConfig;
     
     @Transactional(readOnly = true)
@@ -42,39 +34,40 @@ public class RecommendationService {
     
     @Transactional(readOnly = true)
     public List<Recommendation> getPersonalizedRecommendations(Long userId, int limit) {
-        try {
-            List<Recommendation> recent = recommendationRepository.findRecentRecommendations(
-                    userId,
-                    java.time.LocalDateTime.now().minusDays(7)
-            );
-            
-            if (!recent.isEmpty() && recent.size() >= limit) {
-                log.info("Returning cached recommendations for user {}", userId);
-                return recent.stream()
-                        .limit(limit)
-                        .toList();
-            }
-            
-            log.info("Generating new recommendations for user {}", userId);
-            return generateRecommendations(userId, limit);
-            
-        } catch (Exception e) {
-            log.error("Error getting personalized recommendations for user {}: {}", userId, e.getMessage());
-            return new ArrayList<>();
-        }
+        return userRepository.findById(userId)
+                .map(user -> {
+                    List<Recommendation> recent = recommendationRepository.findRecentRecommendations(
+                            userId,
+                            LocalDateTime.now().minusDays(BusinessConstants.RecommendationDefaults.CACHE_DAYS)
+                    );
+                    
+                    if (!recent.isEmpty() && recent.size() >= limit) {
+                        log.info("Returning cached recommendations for user {}", userId);
+                        return recent.stream().limit(limit).toList();
+                    }
+                    
+                    log.info("Generating new recommendations for user {}", userId);
+                    return generateRecommendations(userId, limit);
+                })
+                .orElseGet(() -> {
+                    log.warn("User not found for recommendations: {}", userId);
+                    return Collections.emptyList();
+                });
     }
     
     @Transactional(readOnly = true)
-    public List<Recommendation> getRecommendationsByType(Long userId, Recommendation.RecommendationType type, int limit) {
-        try {
-            return recommendationRepository.findByUserIdAndRecommendationTypeOrderByScoreDesc(userId, type.name())
-                    .stream()
-                    .limit(limit)
-                    .toList();
-        } catch (Exception e) {
-            log.error("Error getting recommendations by type for user {}: {}", userId, e.getMessage());
-            return new ArrayList<>();
-        }
+    public List<Recommendation> getRecommendationsByType(
+            Long userId,
+            Recommendation.RecommendationType type,
+            int limit
+    ) {
+        return userRepository.findById(userId)
+                .map(user -> recommendationRepository
+                        .findByUserIdAndRecommendationTypeOrderByScoreDesc(userId, type.name())
+                        .stream()
+                        .limit(limit)
+                        .toList())
+                .orElse(Collections.emptyList());
     }
     
     @Transactional
@@ -84,27 +77,35 @@ public class RecommendationService {
     
     @Transactional
     public List<Recommendation> generateRecommendations(Long userId, int limit) {
-        try {
-            Optional<User> userOpt = userRepository.findById(userId);
-            if (userOpt.isEmpty()) {
-                log.warn("User not found for recommendations: {}", userId);
-                return new ArrayList<>();
-            }
-            
-            UserProfile profile = userProfileService.getOrCreateByUserId(userId);
-            
-            List<Recommendation> recommendations = recommendationGenerator.generateAllStrategies(userId, profile);
-            
-            List<Recommendation> topRecommendations = recommendations.stream()
-                    .limit(limit * 2)
-                    .toList();
-            
-            return recommendationRepository.saveAll(topRecommendations);
-            
-        } catch (Exception e) {
-            log.error("Error generating recommendations for user {}: {}", userId, e.getMessage(), e);
-            return new ArrayList<>();
-        }
+        return userRepository.findById(userId)
+                .map(user -> {
+                    UserProfile profile = userProfileService.getOrCreateByUserId(userId);
+                    List<Recommendation> recommendations = recommendationGenerator.generateAllStrategies(userId, profile);
+                    
+                    List<Recommendation> topRecommendations = recommendations.stream()
+                            .limit(limit * 2)
+                            .toList();
+                    
+                    return recommendationRepository.saveAll(topRecommendations);
+                })
+                .orElseGet(() -> {
+                    log.warn("User not found for recommendations: {}", userId);
+                    return Collections.emptyList();
+                });
+    }
+    
+    private <T> List<Recommendation> generateByStrategyType(
+            Long userId,
+            int limit,
+            String strategyType
+    ) {
+        return userRepository.findById(userId)
+                .map(user -> {
+                    UserProfile profile = userProfileService.getOrCreateByUserId(userId);
+                    List<Recommendation> recs = recommendationGenerator.generateByType(userId, profile, strategyType);
+                    return recs.stream().limit(limit).toList();
+                })
+                .orElse(Collections.emptyList());
     }
     
     public List<Recommendation> generateServiceRecommendations(Long userId) {
@@ -112,14 +113,7 @@ public class RecommendationService {
     }
     
     public List<Recommendation> generateServiceRecommendations(Long userId, int limit) {
-        try {
-            UserProfile profile = userProfileService.getOrCreateByUserId(userId);
-            List<Recommendation> recs = recommendationGenerator.generateForStrategy(serviceStrategy, userId, profile);
-            return recs.stream().limit(limit).toList();
-        } catch (Exception e) {
-            log.error("Error generating service recommendations: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+        return generateByStrategyType(userId, limit, "SERVICE");
     }
     
     public List<Recommendation> generateBeneficiaryRecommendations(Long userId) {
@@ -127,14 +121,7 @@ public class RecommendationService {
     }
     
     public List<Recommendation> generateBeneficiaryRecommendations(Long userId, int limit) {
-        try {
-            UserProfile profile = userProfileService.getOrCreateByUserId(userId);
-            List<Recommendation> recs = recommendationGenerator.generateForStrategy(beneficiaryStrategy, userId, profile);
-            return recs.stream().limit(limit).toList();
-        } catch (Exception e) {
-            log.error("Error generating beneficiary recommendations: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+        return generateByStrategyType(userId, limit, "BENEFICIARY");
     }
     
     public List<Recommendation> generateSkillFusionRecommendations(Long userId) {
@@ -142,14 +129,7 @@ public class RecommendationService {
     }
     
     public List<Recommendation> generateSkillFusionRecommendations(Long userId, int limit) {
-        try {
-            UserProfile profile = userProfileService.getOrCreateByUserId(userId);
-            List<Recommendation> recs = recommendationGenerator.generateForStrategy(skillFusionStrategy, userId, profile);
-            return recs.stream().limit(limit).toList();
-        } catch (Exception e) {
-            log.error("Error generating skill fusion recommendations: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+        return generateByStrategyType(userId, limit, "SKILL_FUSION");
     }
     
     public List<Recommendation> generateFutureTaskRecommendations(Long userId) {
@@ -157,65 +137,37 @@ public class RecommendationService {
     }
     
     public List<Recommendation> generateFutureTaskRecommendations(Long userId, int limit) {
-        try {
-            UserProfile profile = userProfileService.getOrCreateByUserId(userId);
-            List<Recommendation> recs = recommendationGenerator.generateForStrategy(futureTaskStrategy, userId, profile);
-            return recs.stream().limit(limit).toList();
-        } catch (Exception e) {
-            log.error("Error generating future task recommendations: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+        return generateByStrategyType(userId, limit, "FUTURE_TASK");
     }
     
     @Transactional
-    public Recommendation markAsDisplayed(Long recommendationId) {
-        try {
-            Optional<Recommendation> recOpt = recommendationRepository.findById(recommendationId);
-            if (recOpt.isPresent()) {
-                Recommendation rec = recOpt.get();
-                rec.setIsDisplayed(true);
-                rec.setDisplayedAt(java.time.LocalDateTime.now());
-                return recommendationRepository.save(rec);
-            }
-            return null;
-        } catch (Exception e) {
-            log.error("Error marking recommendation as displayed: {}", e.getMessage());
-            return null;
-        }
+    public Optional<Recommendation> markAsDisplayed(Long recommendationId) {
+        return recommendationRepository.findById(recommendationId)
+                .map(rec -> {
+                    rec.setIsDisplayed(true);
+                    rec.setDisplayedAt(LocalDateTime.now());
+                    return recommendationRepository.save(rec);
+                });
     }
     
     @Transactional
-    public Recommendation markAsClicked(Long recommendationId) {
-        try {
-            Optional<Recommendation> recOpt = recommendationRepository.findById(recommendationId);
-            if (recOpt.isPresent()) {
-                Recommendation rec = recOpt.get();
-                rec.setIsClicked(true);
-                rec.setClickedAt(java.time.LocalDateTime.now());
-                return recommendationRepository.save(rec);
-            }
-            return null;
-        } catch (Exception e) {
-            log.error("Error marking recommendation as clicked: {}", e.getMessage());
-            return null;
-        }
+    public Optional<Recommendation> markAsClicked(Long recommendationId) {
+        return recommendationRepository.findById(recommendationId)
+                .map(rec -> {
+                    rec.setIsClicked(true);
+                    rec.setClickedAt(LocalDateTime.now());
+                    return recommendationRepository.save(rec);
+                });
     }
     
     @Transactional
-    public Recommendation markAsInteracted(Long recommendationId) {
-        try {
-            Optional<Recommendation> recOpt = recommendationRepository.findById(recommendationId);
-            if (recOpt.isPresent()) {
-                Recommendation rec = recOpt.get();
-                rec.setIsInteracted(true);
-                rec.setInteractedAt(java.time.LocalDateTime.now());
-                return recommendationRepository.save(rec);
-            }
-            return null;
-        } catch (Exception e) {
-            log.error("Error marking recommendation as interacted: {}", e.getMessage());
-            return null;
-        }
+    public Optional<Recommendation> markAsInteracted(Long recommendationId) {
+        return recommendationRepository.findById(recommendationId)
+                .map(rec -> {
+                    rec.setIsInteracted(true);
+                    rec.setInteractedAt(LocalDateTime.now());
+                    return recommendationRepository.save(rec);
+                });
     }
     
     public RecommendationWeightsConfig getWeightsConfig() {

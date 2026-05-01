@@ -4,19 +4,23 @@ import com.timebank.entity.Beneficiary;
 import com.timebank.entity.Recommendation;
 import com.timebank.entity.UserProfile;
 import com.timebank.repository.BeneficiaryRepository;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.timebank.repository.UserRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-@Slf4j
 @Component
-public class BeneficiaryRecommendationStrategy extends AbstractRecommendationStrategy<Beneficiary> {
+public class BeneficiaryRecommendationStrategy extends BaseRecommendationStrategy<Beneficiary> {
     
-    @Autowired
-    private BeneficiaryRepository beneficiaryRepository;
+    private final BeneficiaryRepository beneficiaryRepository;
+    
+    public BeneficiaryRecommendationStrategy(
+            UserRepository userRepository,
+            RecommendationWeightsConfig weightsConfig,
+            BeneficiaryRepository beneficiaryRepository) {
+        super(userRepository, weightsConfig);
+        this.beneficiaryRepository = beneficiaryRepository;
+    }
     
     @Override
     public String getStrategyType() {
@@ -34,33 +38,8 @@ public class BeneficiaryRecommendationStrategy extends AbstractRecommendationStr
     }
     
     @Override
-    public double getScoreThreshold() {
-        try {
-            return weightsConfig.getBeneficiary().getScoreThreshold();
-        } catch (Exception e) {
-            log.warn("Could not get beneficiary score threshold, using default: {}", e.getMessage());
-            return 0.4;
-        }
-    }
-    
-    @Override
-    public List<Beneficiary> fetchCandidates(Long userId, UserProfile profile) {
-        try {
-            return beneficiaryRepository.findByActiveTrueOrderByPriorityDesc();
-        } catch (Exception e) {
-            log.error("Error fetching beneficiary candidates: {}", e.getMessage());
-            return new ArrayList<>();
-        }
-    }
-    
-    @Override
-    protected Long getProviderId(Beneficiary beneficiary) {
-        return null;
-    }
-    
-    @Override
-    public boolean shouldFilter(Long userId, Beneficiary candidate) {
-        return false;
+    protected List<Beneficiary> fetchCandidates(Long userId, UserProfile profile) {
+        return beneficiaryRepository.findByActiveTrueOrderByPriorityDesc();
     }
     
     @Override
@@ -69,93 +48,78 @@ public class BeneficiaryRecommendationStrategy extends AbstractRecommendationStr
     }
     
     @Override
-    protected String getCandidateTitle(Beneficiary beneficiary) {
+    protected String extractTitle(Beneficiary beneficiary) {
         return beneficiary.getName();
     }
     
     @Override
-    protected String getCandidateDescription(Beneficiary beneficiary) {
+    protected String extractDescription(Beneficiary beneficiary) {
         return beneficiary.getDescription();
     }
     
     @Override
-    protected String getCandidateCategory(Beneficiary beneficiary) {
+    protected String extractCategory(Beneficiary beneficiary) {
         return beneficiary.getType();
     }
     
     @Override
-    protected Double getCandidatePrice(Beneficiary beneficiary) {
-        return null;
-    }
-    
-    @Override
-    protected String getCandidateLocation(Beneficiary beneficiary) {
+    protected String extractLocation(Beneficiary beneficiary) {
         return beneficiary.getAddress();
     }
     
     @Override
-    protected String getCandidateImageUrl(Beneficiary beneficiary) {
+    protected String extractImageUrl(Beneficiary beneficiary) {
         return beneficiary.getImageUrl();
     }
     
     @Override
-    public double calculateScore(Beneficiary beneficiary, UserProfile profile) {
-        try {
-            double score = 0.0;
-            RecommendationWeightsConfig.BeneficiaryWeights weights = weightsConfig.getBeneficiary();
-            
-            if (Boolean.TRUE.equals(beneficiary.getFeatured())) {
-                score += weights.getFeaturedWeight();
-            }
-            
-            int priority = beneficiary.getPriority() != null ? beneficiary.getPriority() : 0;
-            score += weights.getPriorityWeight() * Math.min(priority, 10);
-            
-            double totalDonations = profile.getTotalDonations() != null ? profile.getTotalDonations() : 0.0;
-            if (totalDonations > 0) {
-                score += weights.getDonationHistoryWeight();
-            }
-            
-            if (!isNullOrEmpty(beneficiary.getNeedsDescription()) &&
-                !isNullOrEmpty(profile.getInterestsJson()) &&
-                !profile.getInterestsJson().equals("[]")) {
-                score += weights.getInterestsWeight();
-            }
-            
-            score = addRandomFactor(score);
-            
-            return Math.min(1.0, Math.max(0.0, score));
-            
-        } catch (Exception e) {
-            log.error("Error calculating beneficiary score: {}", e.getMessage(), e);
-            return 0.0;
-        }
+    protected double getScoreThreshold() {
+        return weightsConfig.getBeneficiary().getScoreThreshold();
     }
     
     @Override
-    public String buildReasons(Beneficiary beneficiary, UserProfile profile) {
+    protected double calculateScore(Beneficiary beneficiary, UserProfile profile) {
+        double score = 0.0;
+        RecommendationWeightsConfig.BeneficiaryWeights weights = weightsConfig.getBeneficiary();
+        
+        if (Boolean.TRUE.equals(beneficiary.getFeatured())) {
+            score += weights.getFeaturedWeight();
+        }
+        
+        int priority = safeOrDefault(beneficiary.getPriority(), 0);
+        score += weights.getPriorityWeight() * Math.min(priority, 10);
+        
+        double totalDonations = safeOrDefault(profile.getTotalDonations(), 0.0);
+        if (totalDonations > 0) {
+            score += weights.getDonationHistoryWeight();
+        }
+        
+        if (!isNullOrEmpty(beneficiary.getNeedsDescription()) && !isNullOrEmpty(profile.getInterestsJson())) {
+            score += weights.getInterestsWeight();
+        }
+        
+        return addRandomFactor(score);
+    }
+    
+    @Override
+    protected List<String> buildReasons(Beneficiary beneficiary, UserProfile profile) {
         List<String> reasons = new ArrayList<>();
         RecommendationWeightsConfig.BeneficiaryWeights weights = weightsConfig.getBeneficiary();
         
-        try {
-            if (Boolean.TRUE.equals(beneficiary.getFeatured())) {
-                reasons.add("这是推荐的重点帮助对象");
-            }
-            
-            int priority = beneficiary.getPriority() != null ? beneficiary.getPriority() : 0;
-            if (priority > 0) {
-                reasons.add("需求优先级较高");
-            }
-            
-            double totalDonations = profile.getTotalDonations() != null ? profile.getTotalDonations() : 0.0;
-            if (totalDonations > 0) {
-                reasons.add("感谢您的爱心，我们为您精选了需要帮助的群体");
-            }
-            
-        } catch (Exception e) {
-            log.warn("Error building beneficiary reasons: {}", e.getMessage());
+        if (Boolean.TRUE.equals(beneficiary.getFeatured())) {
+            reasons.add("这是推荐的重点帮助对象");
         }
         
-        return joinReasons(reasons);
+        int priority = safeOrDefault(beneficiary.getPriority(), 0);
+        if (priority > 0) {
+            reasons.add("需求优先级较高");
+        }
+        
+        double totalDonations = safeOrDefault(profile.getTotalDonations(), 0.0);
+        if (totalDonations > 0) {
+            reasons.add("感谢您的爱心，我们为您精选了需要帮助的群体");
+        }
+        
+        return reasons;
     }
 }

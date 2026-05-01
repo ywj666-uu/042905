@@ -1,22 +1,27 @@
 package com.timebank.service.recommendation;
 
+import com.timebank.common.BusinessConstants;
 import com.timebank.entity.Recommendation;
 import com.timebank.entity.SkillFusionTask;
 import com.timebank.entity.UserProfile;
 import com.timebank.repository.SkillFusionTaskRepository;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.timebank.repository.UserRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-@Slf4j
 @Component
-public class SkillFusionRecommendationStrategy extends AbstractRecommendationStrategy<SkillFusionTask> {
+public class SkillFusionRecommendationStrategy extends BaseRecommendationStrategy<SkillFusionTask> {
     
-    @Autowired
-    private SkillFusionTaskRepository skillFusionTaskRepository;
+    private final SkillFusionTaskRepository skillFusionTaskRepository;
+    
+    public SkillFusionRecommendationStrategy(
+            UserRepository userRepository,
+            RecommendationWeightsConfig weightsConfig,
+            SkillFusionTaskRepository skillFusionTaskRepository) {
+        super(userRepository, weightsConfig);
+        this.skillFusionTaskRepository = skillFusionTaskRepository;
+    }
     
     @Override
     public String getStrategyType() {
@@ -34,32 +39,15 @@ public class SkillFusionRecommendationStrategy extends AbstractRecommendationStr
     }
     
     @Override
-    public double getScoreThreshold() {
-        try {
-            return weightsConfig.getSkillFusion().getScoreThreshold();
-        } catch (Exception e) {
-            log.warn("Could not get skill fusion score threshold, using default: {}", e.getMessage());
-            return 0.5;
-        }
-    }
-    
-    @Override
-    public List<SkillFusionTask> fetchCandidates(Long userId, UserProfile profile) {
-        try {
-            return skillFusionTaskRepository.findByStatusOrderByCreatedAtDesc("recruiting");
-        } catch (Exception e) {
-            log.error("Error fetching skill fusion candidates: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+    protected List<SkillFusionTask> fetchCandidates(Long userId, UserProfile profile) {
+        return skillFusionTaskRepository.findByStatusOrderByCreatedAtDesc(BusinessConstants.TaskStatus.RECRUITING);
     }
     
     @Override
     protected Long getProviderId(SkillFusionTask task) {
-        try {
-            return task.getPublisher() != null ? task.getPublisher().getId() : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return Optional.ofNullable(task.getPublisher())
+                .map(SkillFusionTask::getPublisher)
+                .orElse(null);
     }
     
     @Override
@@ -68,91 +56,73 @@ public class SkillFusionRecommendationStrategy extends AbstractRecommendationStr
     }
     
     @Override
-    protected String getCandidateTitle(SkillFusionTask task) {
+    protected String extractTitle(SkillFusionTask task) {
         return task.getTitle();
     }
     
     @Override
-    protected String getCandidateDescription(SkillFusionTask task) {
+    protected String extractDescription(SkillFusionTask task) {
         return task.getDescription();
     }
     
     @Override
-    protected String getCandidateCategory(SkillFusionTask task) {
-        return null;
-    }
-    
-    @Override
-    protected Double getCandidatePrice(SkillFusionTask task) {
+    protected Double extractPrice(SkillFusionTask task) {
         return task.getTotalReward();
     }
     
     @Override
-    protected String getCandidateLocation(SkillFusionTask task) {
+    protected String extractLocation(SkillFusionTask task) {
         return task.getLocation();
     }
     
     @Override
-    protected String getCandidateImageUrl(SkillFusionTask task) {
-        return null;
+    protected double getScoreThreshold() {
+        return weightsConfig.getSkillFusion().getScoreThreshold();
     }
     
     @Override
-    public double calculateScore(SkillFusionTask task, UserProfile profile) {
-        try {
-            double score = 0.0;
-            RecommendationWeightsConfig.SkillFusionWeights weights = weightsConfig.getSkillFusion();
-            
-            if (!isNullOrEmpty(profile.getSkillsJson()) && !profile.getSkillsJson().equals("[]")) {
-                score += weights.getSkillsWeight();
-            }
-            
-            if (task.canJoin()) {
-                score += weights.getRecruitingWeight();
-            }
-            
-            double totalReward = task.getTotalReward() != null ? task.getTotalReward() : 0.0;
-            if (totalReward > weights.getRewardThreshold()) {
-                score += weights.getRewardWeight();
-            }
-            
-            if (isLocationMatch(profile.getLocationPreference(), task.getLocation())) {
-                score += weights.getLocationWeight();
-            }
-            
-            score = addRandomFactor(score);
-            
-            return Math.min(1.0, Math.max(0.0, score));
-            
-        } catch (Exception e) {
-            log.error("Error calculating skill fusion score: {}", e.getMessage(), e);
-            return 0.0;
+    protected double calculateScore(SkillFusionTask task, UserProfile profile) {
+        double score = 0.0;
+        RecommendationWeightsConfig.SkillFusionWeights weights = weightsConfig.getSkillFusion();
+        
+        if (!isNullOrEmpty(profile.getSkillsJson()) && !profile.getSkillsJson().equals("[]")) {
+            score += weights.getSkillsWeight();
         }
+        
+        if (task.canJoin()) {
+            score += weights.getRecruitingWeight();
+        }
+        
+        double totalReward = safeOrDefault(task.getTotalReward(), 0.0);
+        if (totalReward > weights.getRewardThreshold()) {
+            score += weights.getRewardWeight();
+        }
+        
+        if (safeContains(task.getLocation(), profile.getLocationPreference())) {
+            score += weights.getLocationWeight();
+        }
+        
+        return addRandomFactor(score);
     }
     
     @Override
-    public String buildReasons(SkillFusionTask task, UserProfile profile) {
+    protected List<String> buildReasons(SkillFusionTask task, UserProfile profile) {
         List<String> reasons = new ArrayList<>();
         RecommendationWeightsConfig.SkillFusionWeights weights = weightsConfig.getSkillFusion();
         
-        try {
-            if (task.canJoin()) {
-                reasons.add("任务正在招募成员");
-            }
-            
-            double totalReward = task.getTotalReward() != null ? task.getTotalReward() : 0.0;
-            if (totalReward > weights.getRewardThreshold()) {
-                reasons.add("奖励丰厚");
-            }
-            
-            if (!isNullOrEmpty(profile.getSkillsJson()) && !profile.getSkillsJson().equals("[]")) {
-                reasons.add("您的技能可能适合这个任务");
-            }
-            
-        } catch (Exception e) {
-            log.warn("Error building skill fusion reasons: {}", e.getMessage());
+        if (task.canJoin()) {
+            reasons.add("任务正在招募成员");
         }
         
-        return joinReasons(reasons);
+        double totalReward = safeOrDefault(task.getTotalReward(), 0.0);
+        if (totalReward > weights.getRewardThreshold()) {
+            reasons.add("奖励丰厚");
+        }
+        
+        if (!isNullOrEmpty(profile.getSkillsJson()) && !profile.getSkillsJson().equals("[]")) {
+            reasons.add("您的技能可能适合这个任务");
+        }
+        
+        return reasons;
     }
 }

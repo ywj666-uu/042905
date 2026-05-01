@@ -1,23 +1,28 @@
 package com.timebank.service.recommendation;
 
+import com.timebank.common.BusinessConstants;
 import com.timebank.entity.FutureTask;
 import com.timebank.entity.Recommendation;
 import com.timebank.entity.UserProfile;
 import com.timebank.repository.FutureTaskRepository;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.timebank.repository.UserRepository;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-@Slf4j
 @Component
-public class FutureTaskRecommendationStrategy extends AbstractRecommendationStrategy<FutureTask> {
+public class FutureTaskRecommendationStrategy extends BaseRecommendationStrategy<FutureTask> {
     
-    @Autowired
-    private FutureTaskRepository futureTaskRepository;
+    private final FutureTaskRepository futureTaskRepository;
+    
+    public FutureTaskRecommendationStrategy(
+            UserRepository userRepository,
+            RecommendationWeightsConfig weightsConfig,
+            FutureTaskRepository futureTaskRepository) {
+        super(userRepository, weightsConfig);
+        this.futureTaskRepository = futureTaskRepository;
+    }
     
     @Override
     public String getStrategyType() {
@@ -35,32 +40,15 @@ public class FutureTaskRecommendationStrategy extends AbstractRecommendationStra
     }
     
     @Override
-    public double getScoreThreshold() {
-        try {
-            return weightsConfig.getFutureTask().getScoreThreshold();
-        } catch (Exception e) {
-            log.warn("Could not get future task score threshold, using default: {}", e.getMessage());
-            return 0.4;
-        }
-    }
-    
-    @Override
-    public List<FutureTask> fetchCandidates(Long userId, UserProfile profile) {
-        try {
-            return futureTaskRepository.findByStatusOrderByTargetDateAsc("open");
-        } catch (Exception e) {
-            log.error("Error fetching future task candidates: {}", e.getMessage());
-            return new ArrayList<>();
-        }
+    protected List<FutureTask> fetchCandidates(Long userId, UserProfile profile) {
+        return futureTaskRepository.findByStatusOrderByTargetDateAsc(BusinessConstants.TaskStatus.OPEN);
     }
     
     @Override
     protected Long getProviderId(FutureTask task) {
-        try {
-            return task.getPublisher() != null ? task.getPublisher().getId() : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return Optional.ofNullable(task.getPublisher())
+                .map(FutureTask::getPublisher)
+                .orElse(null);
     }
     
     @Override
@@ -69,84 +57,70 @@ public class FutureTaskRecommendationStrategy extends AbstractRecommendationStra
     }
     
     @Override
-    protected String getCandidateTitle(FutureTask task) {
+    protected String extractTitle(FutureTask task) {
         return task.getTitle();
     }
     
     @Override
-    protected String getCandidateDescription(FutureTask task) {
+    protected String extractDescription(FutureTask task) {
         return task.getDescription();
     }
     
     @Override
-    protected String getCandidateCategory(FutureTask task) {
+    protected String extractCategory(FutureTask task) {
         return task.getCategory();
     }
     
     @Override
-    protected Double getCandidatePrice(FutureTask task) {
+    protected Double extractPrice(FutureTask task) {
         return task.getEstimatedTimeReward() != null ? task.getEstimatedTimeReward() : task.getTotalReward();
     }
     
     @Override
-    protected String getCandidateLocation(FutureTask task) {
+    protected String extractLocation(FutureTask task) {
         return task.getLocation();
     }
     
     @Override
-    protected String getCandidateImageUrl(FutureTask task) {
-        return null;
+    protected double getScoreThreshold() {
+        return weightsConfig.getFutureTask().getScoreThreshold();
     }
     
     @Override
-    public double calculateScore(FutureTask task, UserProfile profile) {
-        try {
-            double score = 0.0;
-            RecommendationWeightsConfig.FutureTaskWeights weights = weightsConfig.getFutureTask();
-            
-            if (containsCategory(profile.getInterestsJson(), task.getCategory())) {
-                score += weights.getInterestCategoryWeight();
-            }
-            
-            double reward = task.getEstimatedTimeReward() != null ? task.getEstimatedTimeReward() : task.getTotalReward();
-            if (reward > weights.getRewardThreshold()) {
-                score += weights.getRewardWeight();
-            }
-            
-            if (task.getTargetDate() != null &&
-                task.getTargetDate().isBefore(LocalDateTime.now().plusDays(weights.getUrgencyDays()))) {
-                score += weights.getUrgencyWeight();
-            }
-            
-            score = addRandomFactor(score);
-            
-            return Math.min(1.0, Math.max(0.0, score));
-            
-        } catch (Exception e) {
-            log.error("Error calculating future task score: {}", e.getMessage(), e);
-            return 0.0;
+    protected double calculateScore(FutureTask task, UserProfile profile) {
+        double score = 0.0;
+        RecommendationWeightsConfig.FutureTaskWeights weights = weightsConfig.getFutureTask();
+        
+        if (safeContains(profile.getInterestsJson(), task.getCategory())) {
+            score += weights.getInterestCategoryWeight();
         }
+        
+        double reward = task.getEstimatedTimeReward() != null ? task.getEstimatedTimeReward() : safeOrDefault(task.getTotalReward(), 0.0);
+        if (reward > weights.getRewardThreshold()) {
+            score += weights.getRewardWeight();
+        }
+        
+        if (task.getTargetDate() != null && task.getTargetDate().isBefore(LocalDateTime.now().plusDays(weights.getUrgencyDays()))) {
+            score += weights.getUrgencyWeight();
+        }
+        
+        return addRandomFactor(score);
     }
     
     @Override
-    public String buildReasons(FutureTask task, UserProfile profile) {
+    protected List<String> buildReasons(FutureTask task, UserProfile profile) {
         List<String> reasons = new ArrayList<>();
         RecommendationWeightsConfig.FutureTaskWeights weights = weightsConfig.getFutureTask();
         
-        try {
-            double reward = task.getEstimatedTimeReward() != null ? task.getEstimatedTimeReward() : task.getTotalReward();
-            if (reward > weights.getRewardThreshold()) {
-                reasons.add("预估奖励丰富");
-            }
-            
-            if (task.getTargetDate() != null) {
-                reasons.add("任务日期: " + task.getTargetDate().toLocalDate());
-            }
-            
-        } catch (Exception e) {
-            log.warn("Error building future task reasons: {}", e.getMessage());
+        double reward = task.getEstimatedTimeReward() != null ? task.getEstimatedTimeReward() : safeOrDefault(task.getTotalReward(), 0.0);
+        if (reward > weights.getRewardThreshold()) {
+            reasons.add("预估奖励丰富");
         }
         
-        return joinReasons(reasons);
+        if (task.getTargetDate() != null) {
+            reasons.add("任务日期: " + task.getTargetDate().toLocalDate());
+        }
+        
+        return reasons;
     }
 }
